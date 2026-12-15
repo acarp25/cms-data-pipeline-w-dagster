@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import dagster as dg
 from dagster_duckdb import DuckDBResource
 
-from code.ingestion.cms import assets
+from pipelines.ingestion.cms import assets
 
 PARTITION = "November-2025"
 
