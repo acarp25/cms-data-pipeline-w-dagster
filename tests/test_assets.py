@@ -70,8 +70,9 @@ def test_reload_matches_the_revised_file(tmp_path, fake_cms):
     [
         HEADER,  # no rows
         "Contract ID,SSA Code,FIPS Code,Enrolled,Surprise\nH0104,1000,1001,950,x\n",
+        "Contract ID,SSA Code,FIPS Code\nH0104,1000,1001\n",
     ],
-    ids=["empty_file", "new_column"],
+    ids=["empty_file", "new_column", "missing_column"],
 )
 def test_failed_reload_keeps_the_loaded_month(tmp_path, fake_cms, bad_csv):
     load(tmp_path, fake_cms, ORIGINAL)
