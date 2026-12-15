@@ -214,3 +214,4 @@ data/
 pipelines/transformation/target/
 pipelines/transformation/logs/
 pipelines/transformation/dbt_packages/
+pipelines/transformation/.user.yml

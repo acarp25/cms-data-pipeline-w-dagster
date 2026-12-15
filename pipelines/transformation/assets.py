@@ -3,6 +3,7 @@ from pathlib import Path
 
 import dagster as dg
 from dagster_dbt import DagsterDbtTranslator, DbtCliResource, DbtProject, dbt_assets
+from dbt.cli.main import dbtRunner
 
 PROJECT_DIR = Path(__file__).parent
 
@@ -10,7 +11,12 @@ PROJECT_DIR = Path(__file__).parent
 os.environ.setdefault("CMS_DUCKDB_PATH", str(PROJECT_DIR.parents[1] / "data/duckdb/cms_data.duckdb"))
 
 dbt_project = DbtProject(project_dir=PROJECT_DIR)
-dbt_project.prepare_if_dev()  # builds the manifest under `dagster dev`
+dbt_project.prepare_if_dev()  # rebuilds the manifest under `dagster dev`
+if not dbt_project.manifest_path.exists():
+    # a fresh clone has none, and without it the whole code location fails to load
+    parsed = dbtRunner().invoke(["parse", "--project-dir", str(PROJECT_DIR), "--profiles-dir", str(PROJECT_DIR)])
+    if not parsed.success:
+        raise RuntimeError("dbt parse failed") from parsed.exception
 
 
 class CmsDbtTranslator(DagsterDbtTranslator):
@@ -24,7 +30,8 @@ class CmsDbtTranslator(DagsterDbtTranslator):
         return "TRANSFORMATION"
 
     def get_automation_condition(self, dbt_resource_props):
-        return dg.AutomationCondition.eager()
+        # a CMS month that was registered but never loaded must not block rebuilds
+        return dg.AutomationCondition.eager().without(~dg.AutomationCondition.any_deps_missing())
 
 
 @dbt_assets(
