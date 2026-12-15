@@ -35,7 +35,7 @@ def medicare_advantage_enrollment_by_state_county_contract(context: dg.AssetExec
     if not url:
         raise ValueError(f"No CMS file found for {partition_key}")
     context.log.info(f"Downloading data from {url}")
-    response = requests.get(url)
+    response = requests.get(url, timeout=60)
     if response.status_code != 200:
         context.log.error(f"Failed to download data: HTTP {response.status_code}")
         raise ValueError(f"Failed to download data: HTTP {response.status_code}")
