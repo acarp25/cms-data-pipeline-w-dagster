@@ -57,19 +57,24 @@ def load_dataframe_to_duckdb(context: dg.AssetExecutionContext, duckdb: DuckDBRe
             conn.execute(f"CREATE OR REPLACE TABLE {full_table_name} as SELECT * FROM df;")
     return None
 
-def upsert_dataframe_to_duckdb(context: dg.AssetExecutionContext, duckdb: DuckDBResource, df: pd.DataFrame, table_name: str, schema: str, key_columns: list):
+def replace_partition_in_duckdb(context: dg.AssetExecutionContext, duckdb: DuckDBResource, df: pd.DataFrame, table_name: str, schema: str, partition_column: str, partition_value: str):
     """
-    Upsert a pandas DataFrame into a DuckDB table within the specified schema.
-    If the table does not exist, it will be created. If it exists, records will be merged based on key columns.
+    Replace one partition of a DuckDB table with the contents of a DataFrame.
+    If the table does not exist, it will be created.
 
     Args:
         context (dg.AssetExecutionContext): The Dagster asset execution context.
         duckdb (DuckDBResource): The DuckDB resource to use for the connection.
-        df (pd.DataFrame): The DataFrame to upsert into DuckDB.
-        table_name (str): The name of the table to upsert data into.
+        df (pd.DataFrame): The complete new contents of the partition.
+        table_name (str): The name of the table to load data into.
         schema (str): The schema where the table resides.
-        key_columns (list): List of column names to use as keys for the upsert operation.
+        partition_column (str): Column that identifies the partition.
+        partition_value (str): The partition being replaced.
     """
+    # an empty frame would silently wipe the partition
+    if df.empty:
+        raise ValueError(f"No rows to load for {partition_value}")
+
     full_table_name = f"{schema}.{table_name}"
     exists = table_exists(duckdb, table_name, schema)
     with duckdb.get_connection() as conn:
@@ -79,23 +84,14 @@ def upsert_dataframe_to_duckdb(context: dg.AssetExecutionContext, duckdb: DuckDB
             conn.execute(f"CREATE TABLE {full_table_name} AS SELECT * FROM df;")
             return None
 
-        context.log.info(f"Table {full_table_name} exists. Performing upsert operation.")
-        # Create a temporary table to hold new data
-        temp_table = f"{table_name}_temp"
-        conn.execute(f"CREATE TEMP TABLE {temp_table} AS SELECT * FROM df;")
-
-        # Build the merge condition
-        key_columns = [f'"{col}"' if ' ' in col else col for col in key_columns ]
-        merge_condition = " AND ".join([f'target.{col} = source.{col}' for col in key_columns])
-
-        # Perform the upsert using MERGE statement
-        merge_sql = f"""
-        MERGE INTO {full_table_name} AS target
-        USING {temp_table} AS source
-        ON ({merge_condition})
-        WHEN MATCHED THEN UPDATE
-        WHEN NOT MATCHED THEN INSERT;
-        """
-        context.log.info(f"Executing MERGE SQL:\n{merge_sql}")
-        conn.execute(merge_sql)
+        context.log.info(f"Replacing {partition_value} in {full_table_name}.")
+        # delete and insert rather than MERGE, which keeps rows a revised file dropped
+        conn.begin()
+        try:
+            conn.execute(f'DELETE FROM {full_table_name} WHERE "{partition_column}" = ?', [partition_value])
+            conn.execute(f"INSERT INTO {full_table_name} BY NAME SELECT * FROM df;")
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
     return None
