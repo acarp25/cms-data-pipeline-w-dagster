@@ -15,9 +15,12 @@ dependencies = [
 ]
 
 [tool.dagster]
-module_name = "code.definitions"  # or your Dagster project module name
+module_name = "pipelines.definitions"  # or your Dagster project module name
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

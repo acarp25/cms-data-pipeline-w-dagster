@@ -4,9 +4,9 @@ A small example data pipeline demonstrating Dagster-based ingestion of CMS data 
 
 ## Highlights
 
-- **Dagster pipelines:** example assets, jobs, and sensors under `code/ingestion/cms`.
+- **Dagster pipelines:** example assets, jobs, and sensors under `pipelines/ingestion/cms`.
 - **Data storage:** usage of DuckDB for local, fast analytics (`data/duckdb/cms_data.duckdb`).
-- **Organized code:** reusable utilities in `code/utils` (DuckDB helpers, etc.).
+- **Organized code:** reusable utilities in `pipelines/utils` (DuckDB helpers, etc.).
 
 ## Quickstart — install dependencies with `uv`
 
@@ -20,7 +20,7 @@ source .venv/bin/activate
 ## Usage
 
 - Use Dagster local tooling to run or test assets (i.e., `dagster dev`).
-- Dagster project's entrypoint is `code/definitions.py`
+- Dagster project's entrypoint is `pipelines/definitions.py`
 
 ## Orchestration
 

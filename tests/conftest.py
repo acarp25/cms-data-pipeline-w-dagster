@@ -1,13 +1,7 @@
 import io
-import sys
 import zipfile
-from pathlib import Path
 
 import pytest
-
-# pytest imports pdb, which caches the stdlib `code` module under our package name
-sys.path.insert(0, str(Path(__file__).parent.parent))
-sys.modules.pop("code", None)
 
 CSV = "Contract ID,SSA Code,FIPS Code,Enrolled\nH0104,1000,1001,909\n"
 
