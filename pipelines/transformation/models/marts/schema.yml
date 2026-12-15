@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: county_enrollment_history
+    columns:
+      - name: fips_code
+        data_tests: [not_null]
+      - name: report_month
+        data_tests: [not_null]
+
+unit_tests:
+  - name: history_compares_with_previous_available_month
+    model: county_enrollment_history
+    given:
+      - input: ref('stg_cms__enrollment')
+        rows:
+          - {fips_code: "01001", state: AL, county: Autauga, report_month: "2025-01-01", enrolled: 60}
+          - {fips_code: "01001", state: AL, county: Autauga, report_month: "2025-01-01", enrolled: 40}
+          - {fips_code: "01001", state: AL, county: Autauga, report_month: "2025-03-01", enrolled: 150}
+          - {fips_code: "02002", state: AK, county: Bethel, report_month: "2025-01-01", enrolled: 0}
+          - {fips_code: "02002", state: AK, county: Bethel, report_month: "2025-02-01", enrolled: 10}
+    expect:
+      rows:
+        - {fips_code: "01001", report_month: "2025-01-01", total_enrollment: 100, previous_month: null, previous_total_enrollment: null, enrollment_change: null, enrollment_change_pct: null}
+        # February is skipped, so March compares with January
+        - {fips_code: "01001", report_month: "2025-03-01", total_enrollment: 150, previous_month: "2025-01-01", previous_total_enrollment: 100, enrollment_change: 50, enrollment_change_pct: 0.5}
+        - {fips_code: "02002", report_month: "2025-01-01", total_enrollment: 0, previous_month: null, previous_total_enrollment: null, enrollment_change: null, enrollment_change_pct: null}
+        - {fips_code: "02002", report_month: "2025-02-01", total_enrollment: 10, previous_month: "2025-01-01", previous_total_enrollment: 0, enrollment_change: 10, enrollment_change_pct: null}
