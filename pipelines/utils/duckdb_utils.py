@@ -84,6 +84,12 @@ def replace_partition_in_duckdb(context: dg.AssetExecutionContext, duckdb: DuckD
             conn.execute(f"CREATE TABLE {full_table_name} AS SELECT * FROM df;")
             return None
 
+        # BY NAME would load an absent column as NULL, and the old rows would be gone
+        table_columns = [row[0] for row in conn.execute(f"DESCRIBE {full_table_name}").fetchall()]
+        missing = [column for column in table_columns if column not in df.columns]
+        if missing:
+            raise ValueError(f"New data for {partition_value} is missing columns: {missing}")
+
         context.log.info(f"Replacing {partition_value} in {full_table_name}.")
         # delete and insert rather than MERGE, which keeps rows a revised file dropped
         conn.begin()
