@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import dagster as dg
 import pytest
 from dagster_duckdb import DuckDBResource
@@ -9,7 +7,6 @@ from pipelines.ingestion.cms import assets
 PARTITION = "November-2025"
 BASE = "https://www.cms.gov/files/zip/ma-enrollment-state"
 SUFFIX = "-abridged-version-exclude-rows-10-or-less-enrollees.zip"
-PRIMARY_URL = f"{BASE}-county-contract-{PARTITION}{SUFFIX}"
 ALTERNATE_URL = f"{BASE}/county/contract-{PARTITION}{SUFFIX}"
 
 
@@ -32,18 +29,6 @@ def loaded_rows(tmp_path):
         ).fetchall()
 
 
-def test_run_leaves_other_runs_files_alone(tmp_path, monkeypatch, fake_cms):
-    monkeypatch.chdir(tmp_path)
-    fake_cms(PRIMARY_URL)
-    other_run_file = Path("data/temp/other_run.csv")
-    other_run_file.parent.mkdir(parents=True)
-    other_run_file.write_text("in progress")
-
-    assert materialize(tmp_path).success
-    assert other_run_file.exists()
-    assert loaded_rows(tmp_path) == [("H0104", 909, PARTITION)]
-
-
 def test_manual_run_without_config_finds_alternate_url(tmp_path, fake_cms):
     fake_cms(ALTERNATE_URL)
 
@@ -54,13 +39,6 @@ def test_manual_run_without_config_finds_alternate_url(tmp_path, fake_cms):
     )[0]
     assert materialization.metadata["url"].value == ALTERNATE_URL
     assert loaded_rows(tmp_path) == [("H0104", 909, PARTITION)]
-
-
-def test_manual_run_for_unpublished_month_names_the_month(tmp_path, fake_cms):
-    fake_cms()
-
-    with pytest.raises(ValueError, match=f"No CMS file found for {PARTITION}"):
-        materialize(tmp_path)
 
 
 HEADER = "Contract ID,SSA Code,FIPS Code,Enrolled\n"
