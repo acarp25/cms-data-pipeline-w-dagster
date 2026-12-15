@@ -1,5 +1,5 @@
 from pathlib import Path
-import tempfile, requests, zipfile
+import io, requests, zipfile
 import pandas as pd
 
 import dagster as dg 
@@ -30,30 +30,21 @@ class cms_config(dg.Config):
 def medicare_advantage_enrollment_by_state_county_contract(context: dg.AssetExecutionContext, duckdb: DuckDBResource, config: cms_config):
     partition_key = context.partition_key
     url = config.url.format(partition_key=partition_key)
-    # Download zip to temp location in data directory
-    data_dir = Path("data/temp/")
-    data_dir.mkdir(exist_ok=True, parents=True)
-    
     context.log.info(f"Downloading data from {url}")
-    with tempfile.NamedTemporaryFile(suffix=".zip", dir=data_dir, delete=False) as tmp_zip:
-        response = requests.get(url)
-        if response.status_code != 200:
-            context.log.error(f"Failed to download data: HTTP {response.status_code}")
-            raise ValueError(f"Failed to download data: HTTP {response.status_code}")
-        tmp_zip.write(response.content)
-        zip_path = tmp_zip.name
+    response = requests.get(url)
+    if response.status_code != 200:
+        context.log.error(f"Failed to download data: HTTP {response.status_code}")
+        raise ValueError(f"Failed to download data: HTTP {response.status_code}")
 
-    context.log.info(f"Extracting CSV from {zip_path}")
-    with zipfile.ZipFile(zip_path, "r") as zip_ref:
+    # read in memory so concurrent runs share no files on disk
+    with zipfile.ZipFile(io.BytesIO(response.content)) as zip_ref:
         csv_names = [f for f in zip_ref.namelist() if f.endswith(".csv")]
         if not csv_names:
             raise ValueError("No CSV file found in ZIP")
-        csv_name = csv_names[0]
-        extracted_csv_path = data_dir / csv_name
-        zip_ref.extract(csv_name, path=data_dir)
-    
+        with zip_ref.open(csv_names[0]) as csv_file:
+            df = pd.read_csv(csv_file)
+
     #add partition_key to column
-    df = pd.read_csv(extracted_csv_path)
     df["partition_key"] = partition_key
     df["record_created_at"] = pd.Timestamp.now()
     num_rows = len(df) 
@@ -61,15 +52,6 @@ def medicare_advantage_enrollment_by_state_county_contract(context: dg.AssetExec
     context.log.info(f"Loading data into {SCHEMA}.medicare_advantage_enrollment_by_state_county_contract")
     table_name = f"medicare_advantage_enrollment_by_state_county_contract"
     db_utils.upsert_dataframe_to_duckdb(context, duckdb, df, table_name, SCHEMA, key_columns=["partition_key", "SSA Code", "FIPS Code", "Contract ID"])        
-
-    context.log.info(f"Cleaning up temporary files")
-    for item in data_dir.iterdir():
-        if item.is_file():
-            item.unlink()
-        elif item.is_dir():
-            import shutil
-            shutil.rmtree(item)
-    data_dir.rmdir()
 
     return dg.MaterializeResult(
         metadata={
