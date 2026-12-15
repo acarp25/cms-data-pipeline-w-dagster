@@ -31,7 +31,8 @@ class cms_config(dg.Config):
 )
 def medicare_advantage_enrollment_by_state_county_contract(context: dg.AssetExecutionContext, duckdb: DuckDBResource, config: cms_config):
     partition_key = context.partition_key
-    url = config.url or find_url(partition_key, context.log)
+    # saved run configs may still use the {partition_key} placeholder
+    url = config.url.replace("{partition_key}", partition_key) if config.url else find_url(partition_key, context.log)
     if not url:
         raise ValueError(f"No CMS file found for {partition_key}")
     context.log.info(f"Downloading data from {url}")
