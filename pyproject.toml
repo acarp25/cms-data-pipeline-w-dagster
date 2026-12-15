@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "dagster>=1.12.2",
+    "dagster-dbt>=0.28,<0.29",
     "dagster-dg-cli>=1.12.2",
     "dagster-duckdb>=0.28.2",
     "dagster-duckdb-pandas>=0.28.2",
