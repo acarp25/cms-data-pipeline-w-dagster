@@ -6,6 +6,7 @@ import dagster as dg
 from dagster_duckdb import DuckDBResource
 
 from ...utils import duckdb_utils as db_utils
+from .urls import find_url
 
 #monthly medicare advantage enrollment by state/county/contract
 #https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-advantagepart-d-contract-and-enrollment-data/monthly-ma-enrollment-state/county/contract
@@ -19,7 +20,7 @@ DATABASE, SCHEMA = Path(__file__).parent.parent.name, Path(__file__).parent.name
 cms_monthly_partitions = dg.DynamicPartitionsDefinition(name="cms_monthly_partitions")
 
 class cms_config(dg.Config):
-    url: str = "https://www.cms.gov/files/zip/ma-enrollment-state-county-contract-{partition_key}-abridged-version-exclude-rows-10-or-less-enrollees.zip"
+    url: str | None = None  # looked up from the partition when not given
 
 @dg.asset(
     group_name=DATABASE.upper(),
@@ -29,7 +30,9 @@ class cms_config(dg.Config):
 )
 def medicare_advantage_enrollment_by_state_county_contract(context: dg.AssetExecutionContext, duckdb: DuckDBResource, config: cms_config):
     partition_key = context.partition_key
-    url = config.url.format(partition_key=partition_key)
+    url = config.url or find_url(partition_key, context.log)
+    if not url:
+        raise ValueError(f"No CMS file found for {partition_key}")
     context.log.info(f"Downloading data from {url}")
     response = requests.get(url)
     if response.status_code != 200:
