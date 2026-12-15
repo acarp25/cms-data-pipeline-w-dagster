@@ -1,6 +1,7 @@
 import datetime as dt
 
 import dagster as dg
+import requests
 
 from . import jobs
 from . import assets
@@ -29,7 +30,11 @@ def medicare_advantage_enrollment_by_state_county_contract_sensor(context: dg.Se
     
     #month-year -> november-2025
     context.log.info(f"Checking data availability for {month_year}")
-    url = find_url(month_year, context.log)
+    try:
+        url = find_url(month_year, context.log)
+    except requests.RequestException as e:
+        context.log.error(str(e))
+        return dg.SkipReason(str(e))
     if not url:
         context.log.warning(f"Data source not found at any tested URL for {month_year}. No run will be triggered.")
         return dg.SkipReason(f"Data for {month_year} not yet available.")
