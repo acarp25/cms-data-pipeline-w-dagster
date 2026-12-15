@@ -1,10 +1,10 @@
-import requests
 import datetime as dt
 
 import dagster as dg
 
 from . import jobs
 from . import assets
+from .urls import find_url
 
 @dg.sensor(
     job=jobs.cms_refresh,
@@ -29,45 +29,25 @@ def medicare_advantage_enrollment_by_state_county_contract_sensor(context: dg.Se
     
     #month-year -> november-2025
     context.log.info(f"Checking data availability for {month_year}")
-    base_url = f"https://www.cms.gov/files/zip/ma-enrollment-state-county-contract-{month_year}-abridged-version-exclude-rows-10-or-less-enrollees.zip"
-    backup_url = f"https://www.cms.gov/files/zip/ma-enrollment-state/county/contract-{month_year}-abridged-version-exclude-rows-10-or-less-enrollees.zip"
-    backup_url_2 = f"https://www.cms.gov/files/zip/ma-enrollment-state/county/contract-{month_year}-abridged-version-exclude-rows-10-or-less.zip"
-    
-    try:
-        urls = [base_url, backup_url, backup_url_2]
-        for url in urls:
-            try:
-                response = requests.head(url, allow_redirects=True, timeout=10)
-            except requests.RequestException as e:
-                context.log.warning(f"Error checking URL {url}: {e}")
-                # try the next URL
-                continue
-
-            if response.status_code == 200:
-                context.log.info(f"Data source is available at {url}.")
-                context.update_cursor(month_year)
-                return dg.SensorResult(
-                    run_requests=[
-                        dg.RunRequest(
-                            run_key=f"{month_year}",
-                            partition_key=month_year,
-                            run_config={
-                                "ops": {
-                                    "medicare_advantage_enrollment_by_state_county_contract": {
-                                        "config": {"url": url}
-                                    }
-                                }
-                            },
-                        )
-                    ],
-                    dynamic_partitions_requests=[assets.cms_monthly_partitions.build_add_request([month_year])],
-                )
-            else:
-                context.log.info(f"URL {url} returned status code {response.status_code}; trying next URL if available.")
-
-        # If we get here, none of the URLs returned 200
+    url = find_url(month_year, context.log)
+    if not url:
         context.log.warning(f"Data source not found at any tested URL for {month_year}. No run will be triggered.")
         return dg.SkipReason(f"Data for {month_year} not yet available.")
-    except requests.RequestException as e:
-        context.log.error(f"Error checking data source availability: {e}")
-        return dg.SkipReason(f"Error checking data source availability: {e}")
+
+    context.update_cursor(month_year)
+    return dg.SensorResult(
+        run_requests=[
+            dg.RunRequest(
+                run_key=f"{month_year}",
+                partition_key=month_year,
+                run_config={
+                    "ops": {
+                        "medicare_advantage_enrollment_by_state_county_contract": {
+                            "config": {"url": url}
+                        }
+                    }
+                },
+            )
+        ],
+        dynamic_partitions_requests=[assets.cms_monthly_partitions.build_add_request([month_year])],
+    )
