@@ -1,4 +1,5 @@
 import dagster as dg
+import requests
 
 from pipelines.ingestion.cms import sensors
 
@@ -23,3 +24,15 @@ def test_sensor_requests_run_with_the_url_it_found(fake_cms):
     request = result.run_requests[0]
     op_config = request.run_config["ops"]["medicare_advantage_enrollment_by_state_county_contract"]
     assert (request.partition_key, op_config["config"]["url"], cursor) == ("January-2024", URL, "January-2024")
+
+
+def test_sensor_reports_an_outage_rather_than_an_unpublished_month(monkeypatch):
+    def fail(url, **kwargs):
+        raise requests.ConnectionError("DNS failure")
+
+    monkeypatch.setattr(requests, "head", fail)
+
+    result, cursor = evaluate()
+
+    assert "Could not check CMS" in result.skip_message
+    assert cursor is None
