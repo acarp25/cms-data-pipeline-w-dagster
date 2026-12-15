@@ -209,3 +209,8 @@ __marimo__/
 # dagster
 .tmp_dagster_home_*/
 data/
+
+# dbt
+pipelines/transformation/target/
+pipelines/transformation/logs/
+pipelines/transformation/dbt_packages/

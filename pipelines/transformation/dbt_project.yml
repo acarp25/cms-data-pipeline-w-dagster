@@ -1,0 +1,13 @@
+name: cms
+version: "1.0.0"
+profile: cms
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  cms:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
