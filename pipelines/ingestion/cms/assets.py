@@ -27,6 +27,7 @@ class cms_config(dg.Config):
     description="Medicare Advantage Enrollment by State, County, and Contract",
     kinds={"CMS"},
     partitions_def=cms_monthly_partitions,
+    pool="duckdb",  # DuckDB allows one writer; limit set in dagster.yaml
 )
 def medicare_advantage_enrollment_by_state_county_contract(context: dg.AssetExecutionContext, duckdb: DuckDBResource, config: cms_config):
     partition_key = context.partition_key
