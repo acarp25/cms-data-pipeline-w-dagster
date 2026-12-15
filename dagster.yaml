@@ -1,0 +1,4 @@
+# picked up by `dagster dev` when DAGSTER_HOME is unset, otherwise copy it there
+concurrency:
+  pools:
+    default_limit: 1
