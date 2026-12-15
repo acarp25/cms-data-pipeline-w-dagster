@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: cms
+    schema: cms
+    tables:
+      - name: medicare_advantage_enrollment_by_state_county_contract
+
+models:
+  - name: stg_cms__enrollment
+    columns:
+      - name: fips_code
+        data_tests: [not_null]
+      - name: report_month
+        data_tests: [not_null]
